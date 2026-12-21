@@ -1,0 +1,114 @@
+using System.Diagnostics;
+using Commerce.Api;
+using Commerce.Api.Authentication;
+using Commerce.Api.Catalog;
+using Commerce.Api.Inventory;
+using Commerce.Domain.Users;
+using Commerce.Infrastructure;
+using Commerce.Infrastructure.Catalog;
+using Commerce.Infrastructure.Inventory;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+using Prometheus;
+using Serilog;
+using Serilog.Events;
+
+var initializeDatabase = args is ["--initialize-database"];
+var builder = WebApplication.CreateBuilder(initializeDatabase ? [] : args);
+builder.Services.AddCommerceInfrastructure(builder.Configuration);
+builder.Services.AddScoped<InventoryStore>();
+builder.Services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
+builder.Services.AddCommerceAuthentication(builder.Configuration);
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    var problem = context.ProblemDetails;
+    problem.Extensions.TryAdd("traceId", Activity.Current?.TraceId.ToString() ?? context.HttpContext.TraceIdentifier);
+    var code = problem.Status switch
+    {
+        400 => "validation_failed",
+        401 => "unauthenticated",
+        403 => "forbidden",
+        404 => "not_found",
+        429 => "rate_limited",
+        _ => null
+    };
+    if (code is not null)
+    {
+        problem.Extensions.TryAdd("code", code);
+    }
+});
+var healthTimeout = TimeSpan.FromSeconds(3);
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", timeout: healthTimeout)
+    .AddCheck<RedisHealthCheck>("redis", HealthStatus.Degraded, timeout: healthTimeout)
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", HealthStatus.Degraded, timeout: healthTimeout);
+builder.AddCommerceTelemetry("commerce-api")
+    .WithMetrics(metrics => metrics.AddMeter("Microsoft.AspNetCore.Hosting", AuthenticationEndpoints.MeterName, InventoryStore.MeterName))
+    .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation());
+
+var app = builder.Build();
+if (initializeDatabase)
+{
+    await using (app)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+        await UserDatabase.InitializeAsync(database,
+            scope.ServiceProvider.GetRequiredService<IPasswordHasher<UserAccount>>(), app.Environment.EnvironmentName,
+            app.Configuration.GetValue<bool>("DemoAccounts:Enabled"), TimeProvider.System);
+        await CatalogDemoData.SeedAsync(database, app.Environment.EnvironmentName,
+            app.Configuration.GetValue<bool>("DemoCatalog:Enabled"));
+        app.Logger.LogInformation("Database initialization completed");
+    }
+
+    return;
+}
+
+_ = app.Services.GetRequiredService<JwtTokens>();
+
+app.UseSerilogRequestLogging(options =>
+{
+    options.GetLevel = (context, _, exception) => exception is not null || context.Response.StatusCode >= 500
+        ? LogEventLevel.Error
+        : LogEventLevel.Information;
+    options.EnrichDiagnosticContext = (diagnostics, context) =>
+        diagnostics.Set("CorrelationId", context.TraceIdentifier);
+});
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapCommerceAuthentication();
+app.MapCatalog();
+app.MapInventory();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = _ => false,
+    ResponseWriter = HealthResponse.WriteAsync
+});
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    ResponseWriter = HealthResponse.WriteAsync
+});
+
+if (app.Environment.IsDevelopment())
+{
+    // The Prometheus adapter starts listening to .NET meters on the first collection.
+    await Metrics.DefaultRegistry.CollectAndExportAsTextAsync(Stream.Null);
+    app.MapMetrics().ExcludeFromDescription();
+}
+
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Demo"))
+{
+    app.MapOpenApi();
+}
+
+app.Run();
+
+public partial class Program;

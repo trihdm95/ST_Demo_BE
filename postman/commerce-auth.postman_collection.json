@@ -1,0 +1,1357 @@
+{
+  "info": {
+    "name": "Commerce API — Authentication, Catalog, and Inventory",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "admin_username",
+      "value": "admin"
+    },
+    {
+      "key": "customer_username",
+      "value": "user1"
+    },
+    {
+      "key": "demo_password",
+      "value": "123456"
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "customer_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Admin login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"admin_token\");",
+              "pm.test(\"Login succeeds\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "    const session = pm.response.json();",
+              "    pm.test(\"Returns the expected role and token\", () => {",
+              "        pm.expect(session.user.role).to.eql(\"Admin\");",
+              "        pm.expect(session.accessToken).to.be.a(\"string\").and.not.be.empty;",
+              "    });",
+              "    pm.collectionVariables.set(\"admin_token\", session.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "Admin current user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns the authenticated account\", () => {",
+              "    pm.response.to.have.status(200);",
+              "    const user = pm.response.json();",
+              "    pm.expect(user.role).to.eql(\"Admin\");",
+              "    pm.expect(user.username).to.eql(pm.collectionVariables.get(\"admin_username\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/auth/me"
+      }
+    },
+    {
+      "name": "Customer login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"customer_token\");",
+              "pm.test(\"Login succeeds\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "    const session = pm.response.json();",
+              "    pm.test(\"Returns the expected role and token\", () => {",
+              "        pm.expect(session.user.role).to.eql(\"Customer\");",
+              "        pm.expect(session.accessToken).to.be.a(\"string\").and.not.be.empty;",
+              "    });",
+              "    pm.collectionVariables.set(\"customer_token\", session.accessToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{customer_username}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "Customer current user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns the authenticated account\", () => {",
+              "    pm.response.to.have.status(200);",
+              "    const user = pm.response.json();",
+              "    pm.expect(user.role).to.eql(\"Customer\");",
+              "    pm.expect(user.username).to.eql(pm.collectionVariables.get(\"customer_username\"));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{customer_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/auth/me"
+      }
+    },
+    {
+      "name": "Invalid login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns a generic invalid-credentials error\", () => {",
+              "    pm.response.to.have.status(401);",
+              "    pm.expect(pm.response.json().code).to.eql(\"invalid_credentials\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"invalid-example-password\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{base_url}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "Product catalog",
+      "item": [
+        {
+          "name": "Create category",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"run_id\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"category_id\", pm.response.json().id);",
+                  "    pm.collectionVariables.set(\"category_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Dresses\",\n  \"slug\": \"catalog-{{run_id}}\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/categories"
+          }
+        },
+        {
+          "name": "Read category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"category_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{base_url}}/api/v1/admin/categories/{{category_id}}"
+          }
+        },
+        {
+          "name": "Update category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"category_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{category_etag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Day Dresses\",\n  \"slug\": \"catalog-{{run_id}}\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/categories/{{category_id}}"
+          }
+        },
+        {
+          "name": "Create product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"product_id\", pm.response.json().id);",
+                  "    pm.collectionVariables.set(\"product_etag\", pm.response.headers.get(\"ETag\"));",
+                  "    pm.collectionVariables.set(\"stale_product_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": \"{{category_id}}\",\n  \"name\": \"Postman Linen {{run_id}}\",\n  \"description\": \"A demo linen midi with side pockets.\",\n  \"attributes\": {\n    \"material\": \"Linen\",\n    \"brand\": \"Meridian\",\n    \"style\": \"Minimal\",\n    \"occasion\": \"Daywear\"\n  },\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/products"
+          }
+        },
+        {
+          "name": "Read public product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Reads JSONB material\", () => pm.expect(pm.response.json().attributes.material).to.eql(\"Linen\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{base_url}}/api/v1/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Update product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"product_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{product_etag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": \"{{category_id}}\",\n  \"name\": \"Updated Linen {{run_id}}\",\n  \"description\": \"A demo linen midi with side pockets.\",\n  \"attributes\": {\n    \"material\": \"Linen\",\n    \"brand\": \"Meridian\",\n    \"style\": \"Minimal\",\n    \"occasion\": \"Daywear\"\n  },\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Reject stale product update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 412\", () => pm.response.to.have.status(412));",
+                  "pm.test(\"Returns version_conflict\", () => pm.expect(pm.response.json().code).to.eql(\"version_conflict\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{stale_product_etag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": \"{{category_id}}\",\n  \"name\": \"Stale Linen {{run_id}}\",\n  \"description\": \"A demo linen midi with side pockets.\",\n  \"attributes\": {\n    \"material\": \"Linen\",\n    \"brand\": \"Meridian\",\n    \"style\": \"Minimal\",\n    \"occasion\": \"Daywear\"\n  },\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Create variant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set(\"variant_id\", pm.response.json().id);",
+                  "    pm.collectionVariables.set(\"variant_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PM-{{run_id}}\",\n  \"name\": \"Navy / M\",\n  \"price\": 49.9,\n  \"attributes\": {\n    \"color\": \"Navy\",\n    \"size\": \"M\"\n  },\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}/variants"
+          }
+        },
+        {
+          "name": "Update variant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"variant_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{variant_etag}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"PM-{{run_id}}\",\n  \"name\": \"Navy / M\",\n  \"price\": 54.9,\n  \"attributes\": {\n    \"color\": \"Navy\",\n    \"size\": \"M\"\n  },\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}/variants/{{variant_id}}"
+          }
+        },
+        {
+          "name": "Reject invalid price",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Returns validation_failed\", () => pm.expect(pm.response.json().code).to.eql(\"validation_failed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"INVALID-{{run_id}}\",\n  \"name\": \"Navy / M\",\n  \"price\": 1.234,\n  \"attributes\": {\n    \"color\": \"Navy\",\n    \"size\": \"M\"\n  },\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}/variants"
+          }
+        },
+        {
+          "name": "Search and filter public products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Returns the matching page\", () => {",
+                  "    const page = pm.response.json();",
+                  "    pm.expect(page.totalCount).to.eql(1);",
+                  "    pm.expect(page.items[0].id).to.eql(pm.collectionVariables.get(\"product_id\"));",
+                  "    pm.expect(page.items[0].priceFrom).to.eql(54.90);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{base_url}}/api/v1/products?q={{run_id}}&categoryId={{category_id}}&material=Linen&color=Navy&size=M&sort=priceAsc&page=1&pageSize=1"
+          }
+        },
+        {
+          "name": "Read public validator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"public_product_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{base_url}}/api/v1/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Revalidate unchanged public product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 304\", () => pm.response.to.have.status(304));",
+                  "pm.test(\"Body is empty\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "{{public_product_etag}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Reject Customer management access",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Returns forbidden\", () => pm.expect(pm.response.json().code).to.eql(\"forbidden\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Reject anonymous management access",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Returns unauthenticated\", () => pm.expect(pm.response.json().code).to.eql(\"unauthenticated\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Inventory",
+          "item": [
+            {
+              "name": "Read zero-stock inventory",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"New variant starts with zero stock\", () => {",
+                      "    const stock = pm.response.json();",
+                      "    pm.expect(stock.variantId).to.eql(pm.collectionVariables.get(\"variant_id\"));",
+                      "    pm.expect([stock.onHand, stock.reserved, stock.available, stock.version]).to.eql([0, 0, 0, 0]);",
+                      "});",
+                      "if (pm.response.code === 200) {",
+                      "    pm.collectionVariables.set(\"inventory_etag\", pm.response.headers.get(\"ETag\"));",
+                      "    pm.collectionVariables.set(\"stale_inventory_etag\", pm.response.headers.get(\"ETag\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{base_url}}/api/v1/admin/inventory/{{variant_id}}"
+              }
+            },
+            {
+              "name": "List inventory for the product",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Returns the matching inventory page\", () => {",
+                      "    const page = pm.response.json();",
+                      "    pm.expect(page.totalCount).to.eql(1);",
+                      "    pm.expect(page.items[0].variantId).to.eql(pm.collectionVariables.get(\"variant_id\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{base_url}}/api/v1/admin/inventory?productId={{product_id}}&pageSize=1"
+              }
+            },
+            {
+              "name": "Adjust stock by twelve",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Advances stock version without changing reserved stock\", () => {",
+                      "    const stock = pm.response.json();",
+                      "    pm.expect([stock.onHand, stock.reserved, stock.available, stock.version]).to.eql([12, 0, 12, 1]);",
+                      "});",
+                      "if (pm.response.code === 200) {",
+                      "    pm.collectionVariables.set(\"inventory_etag\", pm.response.headers.get(\"ETag\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "If-Match",
+                    "value": "{{inventory_etag}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": 12\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/api/v1/admin/inventory/{{variant_id}}/adjustments"
+              }
+            },
+            {
+              "name": "Reject zero adjustment",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Reports validation_failed\", () => pm.expect(pm.response.json().code).to.eql(\"validation_failed\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "If-Match",
+                    "value": "{{inventory_etag}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/api/v1/admin/inventory/{{variant_id}}/adjustments"
+              }
+            },
+            {
+              "name": "Reject adjustment below reserved",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Reports stock_below_reserved\", () => pm.expect(pm.response.json().code).to.eql(\"stock_below_reserved\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "If-Match",
+                    "value": "{{inventory_etag}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": -13\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/api/v1/admin/inventory/{{variant_id}}/adjustments"
+              }
+            },
+            {
+              "name": "Reject stale inventory version",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 412\", () => pm.response.to.have.status(412));",
+                      "pm.test(\"Reports version_conflict\", () => pm.expect(pm.response.json().code).to.eql(\"version_conflict\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{admin_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "If-Match",
+                    "value": "{{stale_inventory_etag}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/api/v1/admin/inventory/{{variant_id}}/adjustments"
+              }
+            },
+            {
+              "name": "Reject Customer inventory management",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 403\", () => pm.response.to.have.status(403));",
+                      "pm.test(\"Reports forbidden\", () => pm.expect(pm.response.json().code).to.eql(\"forbidden\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customer_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{base_url}}/api/v1/admin/inventory/{{variant_id}}"
+              }
+            },
+            {
+              "name": "Reject anonymous stock adjustment",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 401\", () => pm.response.to.have.status(401));",
+                      "pm.test(\"Reports unauthenticated\", () => pm.expect(pm.response.json().code).to.eql(\"unauthenticated\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "If-Match",
+                    "value": "{{inventory_etag}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"delta\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{base_url}}/api/v1/admin/inventory/{{variant_id}}/adjustments"
+              }
+            },
+            {
+              "name": "Read public stock availability",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Exposes current availability and stock version\", () => {",
+                      "    const variant = pm.response.json().variants[0];",
+                      "    pm.expect(variant).to.eql({ variantId: pm.collectionVariables.get(\"variant_id\"), available: 12, stockVersion: 1 });",
+                      "    pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [],
+                "url": "{{base_url}}/api/v1/products/{{product_id}}/availability"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate variant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{variant_etag}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}/variants/{{variant_id}}"
+          }
+        },
+        {
+          "name": "Read updated aggregate version",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set(\"product_etag\", pm.response.headers.get(\"ETag\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Deactivate product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{product_etag}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/admin/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Hide deactivated product from public",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "{{public_product_etag}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/products/{{product_id}}"
+          }
+        },
+        {
+          "name": "Deactivate category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Returns HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{category_etag}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/admin/categories/{{category_id}}"
+          }
+        }
+      ]
+    }
+  ]
+}
