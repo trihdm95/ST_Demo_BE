@@ -43,7 +43,9 @@ internal sealed class JwtTokens(IConfiguration configuration, IHostEnvironment e
             new(JwtRegisteredClaimNames.Iat, issuedAt.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
                 ClaimValueTypes.Integer64)
         ];
-        var token = new JwtSecurityToken(issuer, audience, claims, issuedAt.UtcDateTime, expiresAt.UtcDateTime,
+        // A small backwards wall-clock adjustment can occur between login and the first request.
+        // Backdate only the issued token's activation time. The expiry check retains zero clock skew.
+        var token = new JwtSecurityToken(issuer, audience, claims, issuedAt.AddSeconds(-5).UtcDateTime, expiresAt.UtcDateTime,
             new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256));
 
         return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);

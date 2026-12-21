@@ -64,5 +64,18 @@ internal static class CatalogMapping
         variant.HasOne<Product>().WithMany(row => row.Variants).HasForeignKey(row => row.ProductId).OnDelete(DeleteBehavior.Restrict);
         variant.HasIndex(row => row.Sku).IsUnique().HasDatabaseName(UniqueSku);
         variant.HasIndex(row => new { row.ProductId, row.IsActive, row.Price });
+
+        var image = modelBuilder.Entity<ProductImage>();
+        image.ToTable("product_images", table =>
+            table.HasCheckConstraint("ck_product_images_dimensions", "width > 0 AND height > 0 AND position >= 0"));
+        image.HasKey(row => row.Id);
+        image.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+        image.Property(row => row.ProductId).HasColumnName("product_id");
+        image.Property(row => row.Width).HasColumnName("width");
+        image.Property(row => row.Height).HasColumnName("height");
+        image.Property(row => row.Position).HasColumnName("position");
+        image.Property(row => row.AltText).HasColumnName("alt_text").HasMaxLength(160);
+        image.HasOne<Product>().WithMany(row => row.Images).HasForeignKey(row => row.ProductId).OnDelete(DeleteBehavior.Restrict);
+        image.HasIndex(row => new { row.ProductId, row.Position });
     }
 }

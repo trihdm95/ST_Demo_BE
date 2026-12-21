@@ -18,6 +18,7 @@ RUN dotnet publish src/Commerce.Worker --no-restore -c Release -o /publish
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS api
 WORKDIR /app
 COPY --from=api-build /publish/ .
+RUN mkdir -p /app/images && chown $APP_UID /app/images
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Commerce.Api.dll"]

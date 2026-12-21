@@ -22,7 +22,9 @@ public static class CatalogDemoData
         new(104, 4, "Ridge Leather Belt", "A slim belt with a brushed brass buckle.",
             "Leather", "Rowan", "Classic", "Everyday", true, 35m, [("Black", "M", 13), ("Tan", "L", 3)]),
         new(105, 1, "Evening Satin Slip", "A satin slip from the previous season.",
-            "Viscose", "Meridian", "Classic", "Evening", false, 64m, [("Plum", "M", 0)])
+            "Viscose", "Meridian", "Classic", "Evening", false, 64m, [("Plum", "M", 0)]),
+        new(106, 1, "Flash Sale Linen Midi", "A limited run with dedicated stock for the flash-sale demonstration.",
+            "Linen", "Meridian", "Minimal", "Daywear", true, 49m, [("Navy", "M", 100)])
     ];
 
     public static async Task SeedAsync(CommerceDbContext database, string environment, bool enabled,

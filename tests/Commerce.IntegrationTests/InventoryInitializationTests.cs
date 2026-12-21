@@ -61,7 +61,7 @@ public sealed class InventoryInitializationTests(AuthDatabaseFixture fixture)
             return;
         }
 
-        Assert.Equal(9, amounts.Count);
+        Assert.Equal(10, amounts.Count);
         Assert.Contains(0, amounts);
         Assert.Contains(amounts, amount => amount is > 0 and < 5);
         Assert.Contains(100, amounts);
@@ -71,7 +71,11 @@ public sealed class InventoryInitializationTests(AuthDatabaseFixture fixture)
         await database.Database.ExecuteSqlInterpolatedAsync($"UPDATE inventory SET on_hand = 0, version = version + 1 WHERE variant_id = {variantId}");
         await CatalogDemoData.SeedAsync(database, environment, enabled: true);
         Assert.Equal(0, await database.Database.SqlQuery<int>($"SELECT on_hand AS \"Value\" FROM inventory WHERE variant_id = {variantId}").SingleAsync());
-        Assert.Equal(9, await database.Database.SqlQuery<int>($"SELECT on_hand AS \"Value\" FROM inventory").CountAsync());
+        Assert.Equal(10, await database.Database.SqlQuery<int>($"SELECT on_hand AS \"Value\" FROM inventory").CountAsync());
+        Assert.Equal(100, await database.Database.SqlQuery<int>($"""
+            SELECT stock.on_hand AS "Value" FROM inventory stock JOIN product_variants variant ON variant.id = stock.variant_id
+            WHERE variant.sku = 'COMM-106-1'
+            """).SingleAsync());
     }
 
     private static async Task Reject(Task<int> write, string sqlState)

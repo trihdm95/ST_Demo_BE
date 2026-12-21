@@ -41,6 +41,10 @@ public sealed class PurchaseService(CommerceDbContext database, InventoryStore i
     {
         try
         {
+            if (!settings.UseRedis)
+            {
+                return await PersistOrReplayAsync(customerId, key, request, null, cancellationToken);
+            }
             var decision = await redis.AdmitAsync(customerId, key, request.VariantId, request.Quantity, cancellationToken);
             var result = await ApplyDecision(decision, customerId, key, request, canRefresh: true, cancellationToken);
             if (result is not null) return result;
@@ -65,12 +69,8 @@ public sealed class PurchaseService(CommerceDbContext database, InventoryStore i
     {
         if (decision.Outcome is AdmissionOutcome.Admitted or AdmissionOutcome.Duplicate)
         {
-            var result = await PersistAsync(customerId, key, request, decision.Generation, cancellationToken);
-            if (result.Outcome is PurchaseOutcome.Created or PurchaseOutcome.Replay or PurchaseOutcome.Conflict) return result;
-
-            // A same-key transaction may have committed while this one waited for the inventory row.
-            return await FindCommittedAsync(customerId, key, request, cancellationToken)
-                ?? (result.Outcome == PurchaseOutcome.TemporarilyUnavailable && canRefresh ? null : result);
+            var result = await PersistOrReplayAsync(customerId, key, request, decision.Generation, cancellationToken);
+            return result.Outcome == PurchaseOutcome.TemporarilyUnavailable && canRefresh ? null : result;
         }
 
         var replay = await FindCommittedAsync(customerId, key, request, cancellationToken);
@@ -92,12 +92,15 @@ public sealed class PurchaseService(CommerceDbContext database, InventoryStore i
             ? null : new(PurchaseOutcome.SoldOut);
     }
 
-    private async Task<PurchaseResult> PersistAsync(Guid customerId, string key, PurchaseRequest request, Guid generation,
+    private async Task<PurchaseResult> PersistOrReplayAsync(Guid customerId, string key, PurchaseRequest request, Guid? generation,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await CommitAsync(customerId, key, request, generation, cancellationToken);
+            var result = await CommitAsync(customerId, key, request, generation, cancellationToken);
+            if (result.Outcome is PurchaseOutcome.Created or PurchaseOutcome.Replay or PurchaseOutcome.Conflict) return result;
+            // An identical request may have committed while this one waited for the stock lock.
+            return await FindCommittedAsync(customerId, key, request, cancellationToken) ?? result;
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
             { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: PurchaseMapping.UniqueCustomerKey })
@@ -107,7 +110,7 @@ public sealed class PurchaseService(CommerceDbContext database, InventoryStore i
         }
     }
 
-    private async Task<PurchaseResult> CommitAsync(Guid customerId, string key, PurchaseRequest request, Guid generation,
+    private async Task<PurchaseResult> CommitAsync(Guid customerId, string key, PurchaseRequest request, Guid? generation,
         CancellationToken cancellationToken)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -150,7 +153,7 @@ public sealed class PurchaseService(CommerceDbContext database, InventoryStore i
         await transaction.CommitAsync(CancellationToken.None);
         PurchaseTelemetry.RecordCommit();
         logger.LogInformation("Purchase committed for order {OrderId}", order.Id);
-        return new(PurchaseOutcome.Created, ToView(order));
+        return new(PurchaseOutcome.Created, OrderWorkflow.ToView(order));
     }
 
     private async Task<PurchaseResult?> FindCommittedAsync(Guid customerId, string key, PurchaseRequest request,
@@ -160,7 +163,7 @@ public sealed class PurchaseService(CommerceDbContext database, InventoryStore i
             .SingleOrDefaultAsync(row => row.CustomerId == customerId && row.IdempotencyKey == key, cancellationToken);
         if (order is null) return null;
         return order.Item.Matches(request.VariantId, request.Quantity)
-            ? new(PurchaseOutcome.Replay, ToView(order))
+            ? new(PurchaseOutcome.Replay, OrderWorkflow.ToView(order))
             : new(PurchaseOutcome.Conflict);
     }
 
@@ -184,7 +187,4 @@ public sealed class PurchaseService(CommerceDbContext database, InventoryStore i
         or DbUpdateException { InnerException: NpgsqlException { IsTransient: true } }
         or InvalidOperationException { InnerException: NpgsqlException { IsTransient: true } };
 
-    private static OrderView ToView(PurchaseOrder order) => new(order.Id, order.Status, order.Version, order.CreatedAt, order.ExpiresAt,
-        new OrderItemView(order.Item.ProductId, order.Item.VariantId, order.Item.ProductName, order.Item.Description,
-            order.Item.Sku, order.Item.Quantity, order.Item.UnitPrice, order.Item.Currency), order.Item.Total, order.Reservation.State);
 }

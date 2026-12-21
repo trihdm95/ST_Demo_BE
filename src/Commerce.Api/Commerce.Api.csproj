@@ -9,7 +9,12 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="prometheus-net.AspNetCore" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <InternalsVisibleTo Include="Commerce.UnitTests" />
     <InternalsVisibleTo Include="Commerce.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="DemoImages/*.webp" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

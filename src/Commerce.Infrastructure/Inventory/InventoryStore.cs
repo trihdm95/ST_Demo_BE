@@ -14,7 +14,7 @@ public sealed class InventoryStore(CommerceDbContext database, TimeProvider cloc
     private static readonly Meter Meter = new(MeterName);
     private static readonly Counter<long> Operations = Meter.CreateCounter<long>("commerce.inventory.operations");
     private static readonly Expression<Func<InventoryStock, InventoryView>> View = stock =>
-        new InventoryView(stock.VariantId, stock.OnHand, stock.Reserved, stock.Version, stock.UpdatedAt);
+        new InventoryView(stock.VariantId, stock.OnHand, stock.Reserved, stock.Version, stock.UpdatedAt, null, null);
 
     public Task<InventoryView?> FindAsync(Guid variantId, CancellationToken cancellationToken) => database.Inventory.AsNoTracking()
         .Where(stock => stock.VariantId == variantId).Select(View).SingleOrDefaultAsync(cancellationToken);
@@ -29,7 +29,12 @@ public sealed class InventoryStore(CommerceDbContext database, TimeProvider cloc
 
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var count = await stock.CountAsync(cancellationToken);
-        var items = await stock.OrderBy(row => row.VariantId).Skip(page.Offset).Take(page.Size).Select(View).ToArrayAsync(cancellationToken);
+        var items = await (from row in stock
+            join variant in database.ProductVariants on row.VariantId equals variant.Id
+            join product in database.Products on variant.ProductId equals product.Id
+            orderby row.VariantId
+            select new InventoryView(row.VariantId, row.OnHand, row.Reserved, row.Version, row.UpdatedAt, variant.Sku, product.Name))
+            .Skip(page.Offset).Take(page.Size).ToArrayAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new InventoryPage(items, page.Number, page.Size, count);
     }

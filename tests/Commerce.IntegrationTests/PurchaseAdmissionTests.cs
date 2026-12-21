@@ -61,7 +61,7 @@ public sealed partial class PurchaseHttpTests
         var redis = connection.GetDatabase();
         var key = Gate(setup.Variant);
         await redis.KeyDeleteAsync(key);
-        Assert.Equal(await redis.KeyExistsAsync(key), false);
+        Assert.False(await redis.KeyExistsAsync(key));
         await Problem(await Buy(customer, setup.Variant, 1, "sold-out"), HttpStatusCode.Conflict, "sold_out");
         Assert.Equal(0, (int)await redis.HashGetAsync(key, "budget"));
 

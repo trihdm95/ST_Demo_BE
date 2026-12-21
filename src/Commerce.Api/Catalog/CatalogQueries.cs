@@ -68,6 +68,8 @@ internal static class CatalogQueries
         var summaries = products.Select(product => new
         {
             product.Id, product.CategoryId, product.Name, product.IsActive, product.CreatedAt, product.Version,
+            CoverImageId = product.Images.OrderBy(image => image.Position).ThenBy(image => image.Id)
+                .Select(image => (Guid?)image.Id).FirstOrDefault(),
             PriceFrom = product.Variants.Where(variant => variant.IsActive).Min(variant => (decimal?)variant.Price)
         });
         var ordered = sort switch
@@ -84,7 +86,7 @@ internal static class CatalogQueries
         var count = await products.CountAsync(cancellationToken);
         ProductSummary[] items = count <= page.Offset ? [] : await ordered.ThenBy(product => product.Id).Skip(page.Offset).Take(page.Size)
             .Select(product => new ProductSummary(product.Id, product.CategoryId, product.Name, product.IsActive,
-                product.CreatedAt, product.PriceFrom, admin ? product.Version : null)).ToArrayAsync(cancellationToken);
+                product.CreatedAt, product.PriceFrom, admin ? product.Version : null, product.CoverImageId)).ToArrayAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         var result = new ProductPageResponse(items, page.Number, page.Size, count);
         return admin ? Results.Ok(result) : CatalogHttp.Revalidate(result, ifNoneMatch, context);
@@ -120,6 +122,6 @@ internal sealed class ProductFilters
 }
 
 internal sealed record ProductSummary(Guid Id, Guid CategoryId, string Name, bool IsActive, DateTimeOffset CreatedAt, decimal? PriceFrom,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Version);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Version, Guid? CoverImageId);
 
 internal sealed record ProductPageResponse(ProductSummary[] Items, int Page, int PageSize, int TotalCount);

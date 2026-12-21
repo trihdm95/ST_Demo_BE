@@ -2,7 +2,8 @@ using Commerce.Domain.Inventory;
 
 namespace Commerce.Application.Inventory;
 
-public sealed record InventoryView(Guid VariantId, int OnHand, int Reserved, long Version, DateTimeOffset UpdatedAt)
+public sealed record InventoryView(Guid VariantId, int OnHand, int Reserved, long Version, DateTimeOffset UpdatedAt,
+    string? Sku = null, string? ProductName = null)
 {
     public int Available => OnHand - Reserved;
 }

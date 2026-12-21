@@ -27,7 +27,9 @@ public sealed class InfrastructureFixture : IAsyncLifetime
         .WithCreateParameterModifier(BindToLoopback)
         .Build();
 
-    public RabbitMqContainer RabbitMq { get; } = new RabbitMqBuilder("rabbitmq:4")
+    public RabbitMqContainer RabbitMq { get; } = CreateRabbitMq();
+
+    internal static RabbitMqContainer CreateRabbitMq() => new RabbitMqBuilder("rabbitmq:4")
         .WithUsername(BrokerUsername)
         .WithPassword(BrokerPassword)
         .WithLabel(PurposeLabel, Purpose)

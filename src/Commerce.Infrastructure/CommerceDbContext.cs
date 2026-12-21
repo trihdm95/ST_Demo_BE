@@ -15,6 +15,7 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<InventoryStock> Inventory => Set<InventoryStock>();
     public DbSet<PurchaseOrder> Orders => Set<PurchaseOrder>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();

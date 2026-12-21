@@ -5,6 +5,7 @@ using System.Text.Json;
 using Commerce.Api.Authentication;
 using Commerce.Domain.Users;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,10 @@ internal sealed class CatalogTestHost(string connectionString, int maxPageSize, 
     {
         using (response)
         {
+            if (response.StatusCode != expected && response.Headers.TryGetValues("X-Test-Authentication-Failure", out var failures))
+            {
+                Console.WriteLine($"JWT validation failure: {string.Join(", ", failures)}");
+            }
             Assert.Equal(expected, response.StatusCode);
             return new CatalogResponse(await response.Content.ReadFromJsonAsync<JsonElement>(), response.Headers.ETag?.ToString());
         }
@@ -90,6 +95,17 @@ internal sealed class CatalogTestHost(string connectionString, int maxPageSize, 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        builder.ConfigureServices(services => services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+        {
+            options.Events.OnChallenge = context =>
+            {
+                if (context.AuthenticateFailure is { } failure)
+                {
+                    context.Response.Headers["X-Test-Authentication-Failure"] = failure.GetType().Name;
+                }
+                return Task.CompletedTask;
+            };
+        }));
         if (purchaseTime is { } timestamp)
         {
             builder.ConfigureServices(services => services.AddKeyedSingleton<TimeProvider>("Purchase", new FixedClock(timestamp)));

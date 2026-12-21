@@ -17,6 +17,7 @@ public sealed class Product
     public Guid CategoryId { get; private set; }
     public Category Category { get; private set; } = null!;
     public ICollection<ProductVariant> Variants { get; } = new List<ProductVariant>();
+    public ICollection<ProductImage> Images { get; } = new List<ProductImage>();
     public string Name { get; private set; } = null!;
     public string Description { get; private set; } = null!;
     public JsonElement Attributes { get; private set; }

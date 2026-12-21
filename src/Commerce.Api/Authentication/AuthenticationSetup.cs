@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics;
 using System.Threading.RateLimiting;
 using Commerce.Domain.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -14,7 +15,6 @@ internal static class AuthenticationSetup
 
     public static void AddCommerceAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton(TimeProvider.System);
         services.AddSingleton<PasswordAuthentication>();
         services.AddSingleton<JwtTokens>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -24,6 +24,21 @@ internal static class AuthenticationSetup
                 options.MapInboundClaims = false;
                 options.IncludeErrorDetails = false;
                 options.TokenValidationParameters = tokens.ValidationParameters;
+                options.Events = new JwtBearerEvents
+                {
+                    OnAuthenticationFailed = context =>
+                    {
+                        Activity.Current?.SetTag("auth.jwt_failure", context.Exception.GetType().Name);
+                        return Task.CompletedTask;
+                    },
+                    OnMessageReceived = context =>
+                    {
+                        if (context.HttpContext.Request.Path.StartsWithSegments("/hubs/orders") &&
+                            context.Request.Query.TryGetValue("access_token", out var token) && token.Count == 1)
+                            context.Token = token[0];
+                        return Task.CompletedTask;
+                    }
+                };
             });
 
         services.AddAuthorizationBuilder()

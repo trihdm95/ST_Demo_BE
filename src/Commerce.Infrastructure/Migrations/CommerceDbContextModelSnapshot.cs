@@ -129,6 +129,44 @@ namespace Commerce.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Commerce.Domain.Catalog.ProductImage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AltText")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("alt_text");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "Position");
+
+                    b.ToTable("product_images", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_product_images_dimensions", "width > 0 AND height > 0 AND position >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Commerce.Domain.Catalog.ProductVariant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -362,6 +400,35 @@ namespace Commerce.Infrastructure.Migrations
                         .HasColumnName("idempotency_key")
                         .UseCollation("C");
 
+                    b.Property<string>("NotificationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("NotRequested")
+                        .HasColumnName("notification_status");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("payment_status");
+
+                    b.Property<string>("ShipmentReference")
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("shipment_reference");
+
+                    b.Property<string>("ShippingStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("NotRequested")
+                        .HasColumnName("shipping_status");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -381,6 +448,9 @@ namespace Commerce.Infrastructure.Migrations
 
                     b.HasIndex("ExpiresAt", "Id")
                         .HasFilter("status = 'PendingPayment'");
+
+                    b.HasIndex("CustomerId", "CreatedAt", "Id")
+                        .IsDescending(false, true, false);
 
                     b.ToTable("orders", null, t =>
                         {
@@ -490,6 +560,26 @@ namespace Commerce.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Commerce.Infrastructure.Orders.ProcessedOrderMessage", b =>
+                {
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("consumer");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("message_id");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.HasKey("Consumer", "MessageId");
+
+                    b.ToTable("processed_messages", (string)null);
+                });
+
             modelBuilder.Entity("Commerce.Domain.Catalog.Product", b =>
                 {
                     b.HasOne("Commerce.Domain.Catalog.Category", "Category")
@@ -499,6 +589,15 @@ namespace Commerce.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Commerce.Domain.Catalog.ProductImage", b =>
+                {
+                    b.HasOne("Commerce.Domain.Catalog.Product", null)
+                        .WithMany("Images")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Commerce.Domain.Catalog.ProductVariant", b =>
@@ -573,6 +672,8 @@ namespace Commerce.Infrastructure.Migrations
 
             modelBuilder.Entity("Commerce.Domain.Catalog.Product", b =>
                 {
+                    b.Navigation("Images");
+
                     b.Navigation("Variants");
                 });
 

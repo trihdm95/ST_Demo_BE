@@ -69,7 +69,7 @@ internal sealed record CategoryResponse(Guid Id, string Name, string Slug, bool 
 
 internal sealed record ProductResponse(Guid Id, Guid CategoryId, string Name, string Description, JsonElement Attributes,
     bool IsActive, DateTimeOffset CreatedAt, VariantResponse[] Variants,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Version);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Version, ImageResponse[]? Images = null);
 
 internal sealed record VariantResponse(Guid Id, string Sku, string Name, decimal Price, JsonElement Attributes,
     bool IsActive, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Version);

@@ -9,6 +9,7 @@ internal static class ProductEndpoints
 {
     public static void Map(RouteGroupBuilder catalog, RouteGroupBuilder admin)
     {
+        ImageEndpoints.Map(catalog, admin);
         catalog.MapGet("/products", CatalogQueries.PublicList).WithTags("Catalog")
             .Produces<ProductPageResponse>().Produces(304).ProducesProblem(400);
         catalog.MapGet("/products/{productId:guid}", PublicGet).WithTags("Catalog")
@@ -115,6 +116,9 @@ internal static class ProductEndpoints
                 product.IsActive, product.CreatedAt,
                 product.Variants.Where(variant => admin || variant.IsActive).OrderBy(variant => variant.Sku).ThenBy(variant => variant.Id)
                     .Select(variant => new VariantResponse(variant.Id, variant.Sku, variant.Name, variant.Price, variant.Attributes,
-                        variant.IsActive, admin ? variant.Version : null)).ToArray(), admin ? product.Version : null))
+                        variant.IsActive, admin ? variant.Version : null)).ToArray(), admin ? product.Version : null,
+                product.Images.OrderBy(image => image.Position).ThenBy(image => image.Id)
+                    .Select(image => new ImageResponse(image.Id, image.AltText, image.Position, image.Width, image.Height,
+                        "/api/v1/products/" + product.Id + "/images/" + image.Id + "/content")).ToArray()))
             .SingleOrDefaultAsync(cancellationToken);
 }

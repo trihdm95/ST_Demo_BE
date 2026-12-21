@@ -19,17 +19,31 @@ public sealed class OutboxMessage
     public string? TraceState { get; private set; }
 
     public static OutboxMessage PaymentRequested(PurchaseOrder order)
+        => Create("PaymentRequested", new OrderMessage(order.Id), order.CreatedAt);
+
+    internal static OutboxMessage Create(string type, OrderMessage payload, DateTimeOffset createdAt,
+        DateTimeOffset? availableAt = null)
     {
         var trace = Activity.Current;
         return new OutboxMessage
         {
             Id = Guid.NewGuid(),
-            Type = "PaymentRequested",
-            Payload = JsonSerializer.Serialize(new { orderId = order.Id }),
-            CreatedAt = order.CreatedAt,
-            AvailableAt = order.CreatedAt,
+            Type = type,
+            Payload = JsonSerializer.Serialize(payload, JsonSerializerOptions.Web),
+            CreatedAt = createdAt,
+            AvailableAt = availableAt ?? createdAt,
             TraceParent = trace?.IdFormat == ActivityIdFormat.W3C ? trace.Id : null,
             TraceState = trace?.TraceStateString
         };
     }
+
+    internal void MarkPublished(DateTimeOffset time) => PublishedAt = time;
+
+    internal void Retry(DateTimeOffset now)
+    {
+        if (Attempts < int.MaxValue) Attempts++;
+        AvailableAt = now.AddSeconds(Math.Pow(2, Math.Min(Attempts, 6)));
+    }
 }
+
+internal sealed record ProcessedOrderMessage(string Consumer, Guid MessageId, DateTimeOffset ProcessedAt);

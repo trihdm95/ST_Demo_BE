@@ -28,9 +28,21 @@ internal static class PurchaseMapping
         order.Property(row => row.Version).HasColumnName("version").IsConcurrencyToken();
         order.Property(row => row.CreatedAt).HasColumnName("created_at");
         order.Property(row => row.ExpiresAt).HasColumnName("expires_at");
+        order.Property(row => row.PaymentStatus).HasColumnName("payment_status").HasMaxLength(32).HasDefaultValue("Pending");
+        order.Property(row => row.ShippingStatus).HasColumnName("shipping_status").HasMaxLength(16).HasDefaultValue("NotRequested");
+        order.Property(row => row.NotificationStatus).HasColumnName("notification_status").HasMaxLength(16).HasDefaultValue("NotRequested");
+        order.Property(row => row.ShipmentReference).HasColumnName("shipment_reference").HasMaxLength(48);
         order.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.CustomerId).OnDelete(DeleteBehavior.Restrict);
         order.HasIndex(row => new { row.CustomerId, row.IdempotencyKey }).IsUnique().HasDatabaseName(UniqueCustomerKey);
         order.HasIndex(row => new { row.ExpiresAt, row.Id }).HasFilter("status = 'PendingPayment'");
+        order.HasIndex(row => new { row.CustomerId, row.CreatedAt, row.Id }).IsDescending(false, true, false);
+
+        var processed = modelBuilder.Entity<ProcessedOrderMessage>();
+        processed.ToTable("processed_messages");
+        processed.HasKey(row => new { row.Consumer, row.MessageId });
+        processed.Property(row => row.Consumer).HasColumnName("consumer").HasMaxLength(64);
+        processed.Property(row => row.MessageId).HasColumnName("message_id");
+        processed.Property(row => row.ProcessedAt).HasColumnName("processed_at");
 
         var item = modelBuilder.Entity<OrderItem>();
         item.ToTable("order_items", table =>
