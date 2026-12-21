@@ -48,8 +48,11 @@ public sealed class InventoryStore(CommerceDbContext database, TimeProvider cloc
         CancellationToken cancellationToken) => ChangeAsync("adjust", variantId, (stock, now) =>
             expectedVersions.Contains(stock.Version) ? stock.Adjust(delta, now) : InventoryOutcome.VersionConflict, cancellationToken);
 
-    public Task<InventoryChange> ReserveAsync(Guid variantId, int quantity, CancellationToken cancellationToken) =>
-        ChangeAsync("reserve", variantId, (stock, now) => stock.Reserve(quantity, now), cancellationToken, requireEligibleVariant: true);
+    public Task<InventoryChange> ReserveAsync(Guid variantId, int quantity, CancellationToken cancellationToken,
+        Guid? admissionGeneration = null) => ChangeAsync("reserve", variantId, (stock, now) =>
+        admissionGeneration is { } generation && (stock.AdmissionRebuildRequired || stock.AdmissionGeneration != generation)
+            ? InventoryOutcome.StaleAdmission : stock.Reserve(quantity, now), cancellationToken,
+        requireEligibleVariant: true, admittedInRedis: admissionGeneration.HasValue);
 
     public Task<InventoryChange> ReleaseAsync(Guid variantId, int quantity, CancellationToken cancellationToken) =>
         ChangeAsync("release", variantId, (stock, now) => stock.Release(quantity, now), cancellationToken);
@@ -58,7 +61,8 @@ public sealed class InventoryStore(CommerceDbContext database, TimeProvider cloc
         ChangeAsync("confirm", variantId, (stock, now) => stock.Confirm(quantity, now), cancellationToken);
 
     private async Task<InventoryChange> ChangeAsync(string operation, Guid variantId,
-        Func<InventoryStock, DateTimeOffset, InventoryOutcome> apply, CancellationToken cancellationToken, bool requireEligibleVariant = false)
+        Func<InventoryStock, DateTimeOffset, InventoryOutcome> apply, CancellationToken cancellationToken, bool requireEligibleVariant = false,
+        bool admittedInRedis = false)
     {
         await using var ownedTransaction = database.Database.CurrentTransaction is null
             ? await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
@@ -68,14 +72,17 @@ public sealed class InventoryStore(CommerceDbContext database, TimeProvider cloc
         var stock = await query.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         if (stock is null) return Record(operation, requireEligibleVariant ? InventoryOutcome.UnavailableVariant : InventoryOutcome.NotFound);
         var version = stock.Version;
+        var available = stock.Available;
 
         var outcome = apply(stock, clock.GetUtcNow());
         if (outcome != InventoryOutcome.Applied) return Record(operation, outcome);
 
+        var rebuildRequired = stock.AdmissionRebuildRequired || (!admittedInRedis && stock.Available != available);
         var rows = await database.Inventory.Where(row => row.VariantId == variantId && row.Version == version)
             .ExecuteUpdateAsync(update => update.SetProperty(row => row.OnHand, stock.OnHand)
                 .SetProperty(row => row.Reserved, stock.Reserved).SetProperty(row => row.Version, stock.Version)
-                .SetProperty(row => row.UpdatedAt, stock.UpdatedAt), cancellationToken);
+                .SetProperty(row => row.UpdatedAt, stock.UpdatedAt)
+                .SetProperty(row => row.AdmissionRebuildRequired, rebuildRequired), cancellationToken);
         if (rows != 1) throw new InvalidOperationException("The locked inventory row did not update.");
         if (ownedTransaction is not null) await ownedTransaction.CommitAsync(cancellationToken);
         return Record(operation, outcome, new InventoryView(variantId, stock.OnHand, stock.Reserved, stock.Version, stock.UpdatedAt));

@@ -9,10 +9,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
 
 namespace Commerce.IntegrationTests;
 
-internal sealed class CatalogTestHost(string connectionString, int maxPageSize) : WebApplicationFactory<Program>
+internal sealed class CatalogTestHost(string connectionString, int maxPageSize, string? redis, DateTimeOffset? purchaseTime) : WebApplicationFactory<Program>
 {
     public string DatabaseConnectionString => connectionString;
     public const string PublicCatalog = "/api/v1";
@@ -20,21 +22,26 @@ internal sealed class CatalogTestHost(string connectionString, int maxPageSize) 
     public const string Categories = AdminCatalog + "/categories";
     public const string Products = AdminCatalog + "/products";
 
-    public static async Task<CatalogTestHost> StartAsync(AuthDatabaseFixture fixture, int maxPageSize = 100)
+    public static async Task<CatalogTestHost> StartAsync(AuthDatabaseFixture fixture, int maxPageSize = 100, string? redis = null, DateTimeOffset? purchaseTime = null)
     {
         await using var database = await fixture.CreateDatabaseAsync();
         await UserDatabase.InitializeAsync(database, new PasswordHasher<UserAccount>(), "Development", true, TimeProvider.System);
-        return new CatalogTestHost(database.Database.GetConnectionString()!, maxPageSize);
+        return new CatalogTestHost(database.Database.GetConnectionString()!, maxPageSize, redis, purchaseTime);
     }
 
     public async Task<HttpClient> SignInAsync(string username = "admin")
     {
         var client = CreateClient();
+        await SignInAsync(client, username);
+        return client;
+    }
+
+    internal static async Task SignInAsync(HttpClient client, string username)
+    {
         using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { username, password = "123456" });
         login.EnsureSuccessStatusCode();
         var body = await login.Content.ReadFromJsonAsync<JsonElement>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.GetProperty("accessToken").GetString());
-        return client;
     }
 
     public static async Task<CatalogResponse> CreateCategory(HttpClient client, string name = "Dresses", string slug = "dresses") =>
@@ -83,15 +90,26 @@ internal sealed class CatalogTestHost(string connectionString, int maxPageSize) 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
+        if (purchaseTime is { } timestamp)
+        {
+            builder.ConfigureServices(services => services.AddKeyedSingleton<TimeProvider>("Purchase", new FixedClock(timestamp)));
+        }
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Commerce"] = connectionString,
             ["Jwt:SigningKey"] = AuthApiTests.SigningKey,
             ["Catalog:MaxPageSize"] = maxPageSize.ToString(),
-            ["Redis:ConnectionString"] = "127.0.0.1:1"
+            ["Redis:ConnectionString"] = redis ?? "127.0.0.1:1",
+            ["RabbitMq:Host"] = "127.0.0.1",
+            ["RabbitMq:Port"] = "1"
         }));
     }
+    private sealed class FixedClock(DateTimeOffset timestamp) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => timestamp;
+    }
 }
+
 
 internal sealed record CatalogResponse(JsonElement Body, string? ETag)
 {

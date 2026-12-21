@@ -8,6 +8,7 @@ x-commerce-environment: &commerce-environment
   RabbitMq__Username: commerce
   RabbitMq__Password: ${RABBITMQ_PASSWORD:-commerce-rabbit-local}
   Telemetry__ConsoleTraces: ${CONSOLE_TRACES:-false}
+  Purchase__GateSeconds: ${PURCHASE_GATE_SECONDS:-60}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
 services:
@@ -73,6 +74,7 @@ services:
       LoginRateLimit__PermitLimit: ${LOGIN_PERMIT_LIMIT:-20}
       LoginRateLimit__WindowSeconds: ${LOGIN_WINDOW_SECONDS:-60}
       Catalog__MaxPageSize: ${CATALOG_MAX_PAGE_SIZE:-100}
+      Purchase__ReservationMinutes: ${PURCHASE_RESERVATION_MINUTES:-30}
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on: &commerce-dependencies

@@ -20,6 +20,8 @@ internal static class InventoryMapping
         stock.Property(row => row.Reserved).HasColumnName("reserved");
         stock.Property(row => row.Version).HasColumnName("version").IsConcurrencyToken();
         stock.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+        stock.Property(row => row.AdmissionGeneration).HasColumnName("admission_generation").HasDefaultValue(Guid.Empty);
+        stock.Property(row => row.AdmissionRebuildRequired).HasColumnName("admission_rebuild_required").HasDefaultValue(true);
         stock.Ignore(row => row.Available);
         stock.HasOne<ProductVariant>().WithOne().HasForeignKey<InventoryStock>(row => row.VariantId).OnDelete(DeleteBehavior.Restrict);
     }

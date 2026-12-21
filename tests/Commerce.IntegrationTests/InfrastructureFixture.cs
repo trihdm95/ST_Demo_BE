@@ -20,7 +20,9 @@ public sealed class InfrastructureFixture : IAsyncLifetime
         .WithCreateParameterModifier(BindToLoopback)
         .Build();
 
-    public RedisContainer Redis { get; } = new RedisBuilder("redis:8-alpine")
+    public RedisContainer Redis { get; } = CreateRedis();
+
+    internal static RedisContainer CreateRedis() => new RedisBuilder("redis:8-alpine")
         .WithLabel(PurposeLabel, Purpose)
         .WithCreateParameterModifier(BindToLoopback)
         .Build();

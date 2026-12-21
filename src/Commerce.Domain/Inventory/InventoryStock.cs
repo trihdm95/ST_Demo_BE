@@ -10,6 +10,7 @@ public enum InventoryOutcome
     NotFound,
     VersionConflict,
     UnavailableVariant,
+    StaleAdmission,
     InsufficientAvailable,
     InsufficientReserved
 }
@@ -32,6 +33,8 @@ public sealed class InventoryStock
     public int Available => OnHand - Reserved;
     public long Version { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
+    public Guid AdmissionGeneration { get; private set; }
+    public bool AdmissionRebuildRequired { get; private set; } = true;
 
     public InventoryOutcome Adjust(int delta, DateTimeOffset now)
     {

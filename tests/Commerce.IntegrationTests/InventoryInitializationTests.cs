@@ -24,7 +24,7 @@ public sealed class InventoryInitializationTests(AuthDatabaseFixture fixture)
         await database.SaveChangesAsync();
 
         await database.Database.MigrateAsync();
-        Assert.EndsWith("_VariantInventory", (await database.Database.GetAppliedMigrationsAsync()).Last());
+        Assert.Contains(await database.Database.GetAppliedMigrationsAsync(), name => name.EndsWith("_VariantInventory"));
         Assert.Equal(0, await database.Database.SqlQuery<int>($"SELECT on_hand AS \"Value\" FROM inventory WHERE variant_id = {variant.Id}").SingleAsync());
 
         foreach (var (onHand, reserved) in new[] { (-1, 0), (1, -1), (1, 2) })

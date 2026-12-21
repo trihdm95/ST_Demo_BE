@@ -1,3 +1,4 @@
+using Commerce.Infrastructure.Orders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,8 +28,13 @@ public static class InfrastructureServices
             options.ConnectRetry = 0;
             options.ConnectTimeout = 2_000;
             options.AsyncTimeout = 2_000;
+            options.BacklogPolicy = BacklogPolicy.FailFast;
             return ConnectionMultiplexer.Connect(options);
         });
+
+        services.AddSingleton<PurchaseSettings>();
+        services.AddSingleton<RedisAdmission>();
+        services.AddScoped<AdmissionRecovery>();
 
         services.AddSingleton(_ => new ConnectionFactory
         {

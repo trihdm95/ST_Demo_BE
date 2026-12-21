@@ -1,8 +1,10 @@
 using Commerce.Domain.Catalog;
 using Commerce.Domain.Inventory;
+using Commerce.Domain.Orders;
 using Commerce.Domain.Users;
 using Commerce.Infrastructure.Catalog;
 using Commerce.Infrastructure.Inventory;
+using Commerce.Infrastructure.Orders;
 using Microsoft.EntityFrameworkCore;
 
 namespace Commerce.Infrastructure;
@@ -14,6 +16,8 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<InventoryStock> Inventory => Set<InventoryStock>();
+    public DbSet<PurchaseOrder> Orders => Set<PurchaseOrder>();
+    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,5 +37,6 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
         user.Property(account => account.CreatedAt).HasColumnName("created_at");
         CatalogMapping.Configure(modelBuilder);
         InventoryMapping.Configure(modelBuilder);
+        PurchaseMapping.Configure(modelBuilder);
     }
 }

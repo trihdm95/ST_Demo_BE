@@ -87,7 +87,8 @@ public static class CatalogDemoData
                 SELECT id, {onHand}, 0, 1, clock_timestamp()
                 FROM product_variants WHERE id = {variantId} AND product_id = {productId}
                 ON CONFLICT (variant_id) DO UPDATE
-                SET on_hand = EXCLUDED.on_hand, version = 1, updated_at = GREATEST(inventory.updated_at, EXCLUDED.updated_at)
+                SET on_hand = EXCLUDED.on_hand, version = 1, updated_at = GREATEST(inventory.updated_at, EXCLUDED.updated_at),
+                    admission_rebuild_required = true
                 WHERE inventory.version = 0 AND inventory.on_hand = 0 AND inventory.reserved = 0
                 """, cancellationToken);
         }

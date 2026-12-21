@@ -1,6 +1,6 @@
 # Commerce Backend
 
-One .NET 10 commerce service with an HTTP API and a background worker. The API supports JWT authentication, a product catalog, and PostgreSQL-backed inventory with public browsing and Admin management. Redis, RabbitMQ, structured logging, telemetry, and health endpoints run in the local stack. The React application lives in a separate repository.
+One .NET 10 commerce service with an HTTP API and a background worker. The API supports JWT authentication, catalog browsing and administration, PostgreSQL-backed inventory, and Customer purchases with Redis admission. The React application lives in a separate repository.
 
 ## Run locally
 
@@ -9,7 +9,7 @@ Open the existing Linux distribution with `wsl -d Ubuntu`. Run these commands fr
 ```bash
 docker compose -p st-commerce-demo config --quiet
 docker compose -p st-commerce-demo up -d --wait postgres redis rabbitmq
-docker compose -p st-commerce-demo build api
+docker compose -p st-commerce-demo build api worker
 docker compose -p st-commerce-demo run --rm --no-deps -e DemoAccounts__Enabled=true -e DemoCatalog__Enabled=true api --initialize-database
 docker compose -p st-commerce-demo up -d api worker
 docker compose -p st-commerce-demo ps
@@ -59,6 +59,19 @@ With `DemoCatalog__Enabled=true` in Development or Demo, initialization seeds Dr
 The same initialization command applies the inventory migration and, with `DemoCatalog__Enabled=true`, seeds sample inventory once. The Harbor Linen Midi Navy/S variant starts with 100 units. The seed also includes low-stock and sold-out examples. Existing administrator changes are preserved on rerun. New variants made through the API start with zero stock.
 
 Use `GET /api/v1/admin/inventory/{variantId}` as Admin to read the quantities and inventory ETag. Send that ETag as `If-Match` with a signed `delta` to `POST /api/v1/admin/inventory/{variantId}/adjustments`. Public `/api/v1/products/{productId}/availability` reads available quantity and the stock version directly from PostgreSQL. The collection exercises this on a newly created variant. Reserve, release, and confirm are covered in PostgreSQL tests and have no public mutation routes.
+
+## Purchases
+
+Sign in as a Customer, browse an active variant, and send `POST /api/v1/orders` with its ID, quantity, and a unique `Idempotency-Key`. Reuse that key when retrying the same purchase. A new purchase returns `201`, a committed replay returns `200`, and insufficient stock or a conflicting payload returns `409`.
+
+The initializer applies incremental schema migrations. The API commits the price snapshot, inventory reservation, order and payment Outbox record in one PostgreSQL transaction. The Worker refreshes Redis admission gates. The collection signs in as a Customer and uses fresh, dedicated stock on each run. A successful run leaves one `PendingPayment` verification order with two reserved units. This version records payment requests and reservation deadlines for downstream processing.
+
+| Host setting | Compose `.env` setting | Default |
+| --- | --- | --- |
+| API `Purchase__ReservationMinutes` | `PURCHASE_RESERVATION_MINUTES` | 30 minutes, within 1–1440 |
+| API and Worker `Purchase__GateSeconds` | `PURCHASE_GATE_SECONDS` | 60 seconds, within 1–300 |
+
+Development metrics include `commerce.purchase.attempts`, `commerce.purchase.committed`, `commerce.purchase.rollbacks`, and Redis admission and recovery outcomes. Purchase attempts report replay and conflict using bounded outcome tags. Optional console or OTLP traces include `purchase.execute` and `purchase.admission.refresh`. Redis outages pause new purchases and leave PostgreSQL-backed catalog reads available.
 
 ## Test with the WSL Docker socket
 

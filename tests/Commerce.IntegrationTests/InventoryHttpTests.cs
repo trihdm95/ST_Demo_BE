@@ -98,7 +98,7 @@ public sealed class InventoryHttpTests(AuthDatabaseFixture fixture)
         return (product.Id, variant);
     }
 
-    private static async Task<HttpResponseMessage> Adjust(HttpClient client, Guid variantId, int delta, string? version)
+    internal static async Task<HttpResponseMessage> Adjust(HttpClient client, Guid variantId, int delta, string? version)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{Inventory}/{variantId}/adjustments")
         {

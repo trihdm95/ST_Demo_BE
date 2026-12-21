@@ -3,10 +3,12 @@ using Commerce.Api;
 using Commerce.Api.Authentication;
 using Commerce.Api.Catalog;
 using Commerce.Api.Inventory;
+using Commerce.Api.Orders;
 using Commerce.Domain.Users;
 using Commerce.Infrastructure;
 using Commerce.Infrastructure.Catalog;
 using Commerce.Infrastructure.Inventory;
+using Commerce.Infrastructure.Orders;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -22,6 +24,8 @@ builder.Services.AddCommerceInfrastructure(builder.Configuration);
 builder.Services.AddScoped<InventoryStore>();
 builder.Services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
 builder.Services.AddCommerceAuthentication(builder.Configuration);
+builder.Services.AddKeyedSingleton<TimeProvider>("Purchase", (services, _) => services.GetRequiredService<TimeProvider>());
+builder.Services.AddScoped<PurchaseService>();
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
 {
     var problem = context.ProblemDetails;
@@ -46,8 +50,9 @@ builder.Services.AddHealthChecks()
     .AddCheck<RedisHealthCheck>("redis", HealthStatus.Degraded, timeout: healthTimeout)
     .AddCheck<RabbitMqHealthCheck>("rabbitmq", HealthStatus.Degraded, timeout: healthTimeout);
 builder.AddCommerceTelemetry("commerce-api")
-    .WithMetrics(metrics => metrics.AddMeter("Microsoft.AspNetCore.Hosting", AuthenticationEndpoints.MeterName, InventoryStore.MeterName))
-    .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation());
+    .WithMetrics(metrics => metrics.AddMeter("Microsoft.AspNetCore.Hosting", AuthenticationEndpoints.MeterName,
+        InventoryStore.MeterName, PurchaseTelemetry.Name))
+    .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation().AddSource(PurchaseTelemetry.Name));
 
 var app = builder.Build();
 if (initializeDatabase)
@@ -73,7 +78,8 @@ app.UseSerilogRequestLogging(options =>
 {
     options.GetLevel = (context, _, exception) => exception is not null || context.Response.StatusCode >= 500
         ? LogEventLevel.Error
-        : LogEventLevel.Information;
+        : context.Request.Path == "/api/v1/orders" && context.Response.StatusCode == 409
+            ? LogEventLevel.Debug : LogEventLevel.Information;
     options.EnrichDiagnosticContext = (diagnostics, context) =>
         diagnostics.Set("CorrelationId", context.TraceIdentifier);
 });
@@ -86,6 +92,7 @@ app.UseAuthorization();
 app.MapCommerceAuthentication();
 app.MapCatalog();
 app.MapInventory();
+app.MapPurchase();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
