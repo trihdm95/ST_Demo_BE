@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /source
-COPY Directory.Build.props Directory.Packages.props ./
+COPY Directory.Build.props Directory.Packages.props NuGet.Config ./
 COPY src/Commerce.Domain/Commerce.Domain.csproj src/Commerce.Domain/
 COPY src/Commerce.Application/Commerce.Application.csproj src/Commerce.Application/
 COPY src/Commerce.Infrastructure/Commerce.Infrastructure.csproj src/Commerce.Infrastructure/

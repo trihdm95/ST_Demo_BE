@@ -58,6 +58,6 @@ docker run --rm --network host \
   --workdir /workspace mcr.microsoft.com/dotnet/sdk:10.0 dotnet test Commerce.slnx
 ```
 
-Run the [Postman collection](postman/commerce-auth.postman_collection.json) from start to finish. It signs in, creates dedicated catalog and stock records, and exercises purchase and order permissions. The running API serves its contract at http://localhost:8080/openapi/v1.json.
+Run the [Postman collection](postman/commerce-auth.postman_collection.json) from start to finish. It signs in, creates dedicated catalog and stock records, and exercises purchase and order permissions. The running API serves the contract at [OpenAPI](http://localhost:8080/openapi/v1.json).
 
 Demo photography uses images by [Artem Beliaikin](https://unsplash.com/photos/clothes-hanged-on-clothes-hanger-UdQt3FT6rxM), [micheile henderson](https://unsplash.com/photos/clothes-hanging-on-white-rack-FpPcoOAk5PI), [GlassesShop](https://unsplash.com/photos/a-man-in-a-white-shirt-and-tan-pants-standing-in-front-of-a-door-pqD3qIKXFVU), and [Thom Bradley](https://unsplash.com/photos/clothing-racks-with-neutral-toned-garments-mwa_nzFpnJw).
